@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水溶液的導電性實驗</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC 以獲得最佳繁體中文顯示效果 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #F8FAFC;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 可動電路群組上下移動的平滑過渡 */
+        .circuit-assembly {
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 液體顏色與透明度平滑過渡 */
+        .liquid-fill {
+            transition: fill 0.5s ease, fill-opacity 0.5s ease;
+        }
+
+        /* LED 光暈平滑過渡 */
+        .led-glow {
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        /* 氣泡上升動畫：精準沿著電極棒表面上升，並在觸及液面前自然消失 */
+        @keyframes rise {
+            0% {
+                transform: translateY(0) scale(0.75);
+                opacity: 0;
+            }
+            20% {
+                opacity: 0.9;
+            }
+            85% {
+                opacity: 0.7;
+            }
+            100% {
+                transform: translateY(var(--rise-dist, -28px)) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        .bubble {
+            animation: rise var(--duration, 1.6s) infinite ease-out;
+            animation-delay: var(--delay, 0s);
+        }
+
+        /* 按鈕點擊微幅縮放回饋 */
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 min-h-screen lg:h-screen flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
+
+    <!-- ==================== 左側主舞台 (約 65% 寬度)：左上標題 + 中央實驗器材 + 電極按鈕 ==================== -->
+    <section class="w-full lg:w-[65%] flex flex-col justify-between p-4 sm:p-6 lg:p-8 lg:h-full relative">
+        
+        <!-- 左上方標題與副標題區 -->
+        <header class="text-left shrink-0 z-10">
+            <div class="flex items-center gap-3">
+                <!-- 柔和藍底燈泡實驗小圖示 -->
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 shadow-xs border border-sky-200">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold tracking-wide text-slate-800">
+                        水溶液的導電性實驗
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                        切換不同待測溶液，觀察 LED 燈泡亮度與電路通斷變化
+                    </p>
+                </div>
+            </div>
+        </header>
+
+        <!-- 中央實驗器材畫布 (上方預留充足留白，確保取出電極向上平移 -55px 時絕不重疊左上標題) -->
+        <div class="flex-1 flex flex-col items-center justify-center pt-12 sm:pt-14 pb-2 min-h-0">
+            <div class="relative w-full max-w-[360px] sm:max-w-[400px] lg:max-w-[430px] aspect-[430/415] flex items-center justify-center">
+                <svg id="experiment-svg" viewBox="0 0 430 415" class="w-full h-full overflow-visible drop-shadow-sm">
+                    <defs>
+                        <!-- LED 強光濾鏡 (食鹽水 / 小蘇打水) -->
+                        <radialGradient id="glow-bright" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#FEF9C3" stop-opacity="1" />
+                            <stop offset="32%" stop-color="#FACC15" stop-opacity="0.92" />
+                            <stop offset="70%" stop-color="#EAB308" stop-opacity="0.4" />
+                            <stop offset="100%" stop-color="#EAB308" stop-opacity="0" />
+                        </radialGradient>
+
+                        <!-- LED 微光濾鏡 (白醋) -->
+                        <radialGradient id="glow-dim" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.85" />
+                            <stop offset="48%" stop-color="#FDE047" stop-opacity="0.35" />
+                            <stop offset="100%" stop-color="#EAB308" stop-opacity="0" />
+                        </radialGradient>
+
+                        <!-- 玻璃反光漸層 -->
+                        <linearGradient id="glass-shine" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+                            <stop offset="25%" stop-color="#FFFFFF" stop-opacity="0.1" />
+                            <stop offset="85%" stop-color="#FFFFFF" stop-opacity="0.05" />
+                            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.4" />
+                        </linearGradient>
+
+                        <!-- 電池金屬頭與螺紋漸層 -->
+                        <linearGradient id="metal-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#E2E8F0" />
+                            <stop offset="50%" stop-color="#94A3B8" />
+                            <stop offset="100%" stop-color="#CBD5E1" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- ==================== 1. 刻度燒杯與水溶液 (固定於舞台下方，中心 x=230) ==================== -->
+                    <g id="beaker-group">
+                        <!-- 燒杯內部背景 -->
+                        <path d="M 145 235 L 145 372 Q 145 386 159 386 L 301 386 Q 315 386 315 372 L 315 235 Z" 
+                              fill="#F1F5F9" fill-opacity="0.5" />
+
+                        <!-- 水溶液本體 -->
+                        <path id="solution-liquid" class="liquid-fill"
+                              d="M 147 272 L 147 371 Q 147 384 160 384 L 300 384 Q 313 384 313 371 L 313 272 Z" 
+                              fill="#BAE6FD" fill-opacity="0.45" />
+
+                        <!-- 液面橢圓波紋 -->
+                        <ellipse id="solution-surface" class="liquid-fill" cx="230" cy="272" rx="83" ry="6" 
+                                 fill="#7DD3FC" fill-opacity="0.4" />
+
+                        <!-- 氣泡產生區 (導電時於電極尖端周圍動態產生) -->
+                        <g id="bubbles-container"></g>
+
+                        <!-- 燒杯玻璃外框與杯嘴 -->
+                        <path d="M 138 230 Q 145 232 145 240 L 145 372 Q 145 386 159 386 L 301 386 Q 315 386 315 372 L 315 240 Q 315 232 322 230" 
+                              fill="url(#glass-shine)" stroke="#94A3B8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+
+                        <!-- 燒杯容量刻度線 -->
+                        <g stroke="#64748B" stroke-width="1.8" stroke-linecap="round" opacity="0.65">
+                            <line x1="156" y1="355" x2="172" y2="355" />
+                            <line x1="156" y1="330" x2="166" y2="330" />
+                            <line x1="156" y1="305" x2="175" y2="305" />
+                            <line x1="156" y1="280" x2="166" y2="280" />
+                            <line x1="156" y1="255" x2="172" y2="255" />
+                            <text x="180" y="309" font-size="10" fill="#64748B" stroke="none" font-weight="500">200mL</text>
+                            <text x="180" y="259" font-size="10" fill="#64748B" stroke="none" font-weight="500">400mL</text>
+                        </g>
+                    </g>
+
+                    <!-- ==================== 2. 可動電路群組 (#circuit-assembly，確保升降時整體同步移動不散開) ==================== -->
+                    <g id="circuit-assembly" class="circuit-assembly" transform="translate(0, 0)">
+                        
+                        <!-- 2A. 雙電池座 (內含兩顆並排電池，標示正負極，位置 x=55..167, y=45..113) -->
+                        <g id="battery-holder" transform="translate(55, 45)">
+                            <!-- 黑色塑膠電池盒 -->
+                            <rect x="0" y="0" width="112" height="68" rx="8" fill="#1E293B" stroke="#0F172A" stroke-width="2" />
+                            
+                            <!-- 第一顆電池 (上排，右側為正極) -->
+                            <rect x="10" y="8" width="84" height="22" rx="3" fill="#F59E0B" />
+                            <rect x="72" y="8" width="22" height="22" rx="2" fill="#334155" />
+                            <rect x="94" y="13" width="5" height="12" rx="1" fill="url(#metal-grad)" />
+                            <text x="80" y="23" fill="#F8FAFC" font-size="12" font-weight="bold">+</text>
+                            <text x="16" y="23" fill="#1E293B" font-size="13" font-weight="bold">-</text>
+
+                            <!-- 第二顆電池 (下排，左側為正極) -->
+                            <rect x="16" y="38" width="84" height="22" rx="3" fill="#F59E0B" />
+                            <rect x="16" y="38" width="22" height="22" rx="2" fill="#334155" />
+                            <rect x="11" y="43" width="5" height="12" rx="1" fill="url(#metal-grad)" />
+                            <text x="23" y="53" fill="#F8FAFC" font-size="12" font-weight="bold">+</text>
+                            <text x="88" y="53" fill="#1E293B" font-size="13" font-weight="bold">-</text>
+
+                            <!-- 電池座標籤 -->
+                            <text x="56" y="83" text-anchor="middle" fill="#64748B" font-size="11" font-weight="600">電池座</text>
+                        </g>
+
+                        <!-- 2B. 精準串聯導線連接 -->
+                        <!-- 紅線 (+)：從電池座正極 (167, 65) 出發，精準焊在 LED 燈泡的「銀色螺紋金屬側邊」(273, 75) -->
+                        <path d="M 167 65 C 215 65, 232 75, 273 75" 
+                              fill="none" stroke="#EF4444" stroke-width="4.5" stroke-linecap="round" />
+                        <circle cx="167" cy="65" r="4" fill="#DC2626" />
+
+                        <!-- 另一條紅線：從 LED 燈泡的「底部金屬接點」(285, 89) 出發，連向右側石墨電極棒頂端 (266, 172) -->
+                        <path d="M 285 89 C 285 128, 266 132, 266 172" 
+                              fill="none" stroke="#EF4444" stroke-width="4.5" stroke-linecap="round" />
+
+                        <!-- 黑線 (-)：從電池座負極 (55, 93) 出發，繞行連向左側石墨電極棒頂端 (194, 172) -->
+                        <path d="M 55 93 C 28 93, 28 145, 115 145 C 165 145, 194 148, 194 172" 
+                              fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" />
+                        <circle cx="55" cy="93" r="4" fill="#0F172A" />
+
+                        <!-- 2C. LED 小燈泡組件 (中心座標 x=285, y=65) -->
+                        <g id="led-bulb" transform="translate(285, 65)">
+                            <!-- 光暈層 (強光) -->
+                            <circle id="glow-circle-bright" class="led-glow" cx="0" cy="-14" r="54" fill="url(#glow-bright)" opacity="0" />
+                            <!-- 強光光芒射線 -->
+                            <g id="glow-rays" class="led-glow" opacity="0" stroke="#FACC15" stroke-width="2.6" stroke-linecap="round">
+                                <line x1="0" y1="-36" x2="0" y2="-48" />
+                                <line x1="-22" y1="-28" x2="-31" y2="-36" />
+                                <line x1="22" y1="-28" x2="31" y2="-36" />
+                                <line x1="-28" y1="-10" x2="-40" y2="-10" />
+                                <line x1="28" y1="-10" x2="40" y2="-10" />
+                                <line x1="-21" y1="3" x2="-29" y2="9" />
+                            </g>
+                            <!-- 光暈層 (微光) -->
+                            <circle id="glow-circle-dim" class="led-glow" cx="0" cy="-14" r="36" fill="url(#glow-dim)" opacity="0" />
+
+                            <!-- 黑色絕緣環與底部金屬接點 (局部 y=24 -> 全域 y=89) -->
+                            <path d="M -8 18 L 8 18 L 5 22 L -5 22 Z" fill="#1E293B" />
+                            <path d="M -4 22 L 4 22 L 2.5 25 L -2.5 25 Z" fill="#64748B" />
+                            <circle cx="0" cy="24" r="3.8" fill="#DC2626" stroke="#FFFFFF" stroke-width="0.9" />
+
+                            <!-- 銀色螺紋金屬底座 (E10 螺旋金屬殼，含三道螺紋線，y=2..18) -->
+                            <rect x="-11" y="2" width="22" height="16" rx="2" fill="url(#metal-grad)" stroke="#64748B" stroke-width="1.5" />
+                            <line x1="-11" y1="6" x2="11" y2="6" stroke="#475569" stroke-width="1.4" />
+                            <line x1="-11" y1="10" x2="11" y2="10" stroke="#475569" stroke-width="1.4" />
+                            <line x1="-11" y1="14" x2="11" y2="14" stroke="#475569" stroke-width="1.4" />
+
+                            <!-- 螺紋金屬側邊紅線焊接點 (局部 (-12, 10) -> 全域 (273, 75)) -->
+                            <circle cx="-12" cy="10" r="4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1" />
+
+                            <!-- 燈泡透明玻璃外罩 (位於螺紋金屬上方，完全不碰觸紅線) -->
+                            <path id="led-dome" d="M -11 2 C -14 -3, -16 -9, -16 -14 A 16 16 0 1 1 16 -14 C 16 -9, 14 -3, 11 2 Z" 
+                                  fill="#E2E8F0" stroke="#94A3B8" stroke-width="2" />
+                            
+                            <!-- 燈泡內部燈絲支架與鎢絲 -->
+                            <path d="M -4 2 L -5 -12 L -2 -15 L 0 -12 L 2 -15 L 5 -12 L 4 2" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linejoin="round" />
+                            
+                            <!-- 玻璃罩高光 -->
+                            <path d="M -10 -16 A 10 10 0 0 1 -3 -24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+
+                            <!-- LED燈泡標籤 (放在燈泡右側留白處，避免與任何導線重疊) -->
+                            <text x="24" y="-6" text-anchor="start" fill="#475569" font-size="12" font-weight="700">LED燈泡</text>
+                        </g>
+
+                        <!-- 2D. 左側石墨電極棒 (中心 x=194，連接黑線) -->
+                        <g id="electrode-left">
+                            <rect x="188" y="170" width="12" height="22" rx="3" fill="#1E293B" />
+                            <rect x="190" y="192" width="8" height="128" rx="4" fill="#475569" stroke="#334155" stroke-width="1" />
+                        </g>
+
+                        <!-- 2E. 右側石墨電極棒 (中心 x=266，連接紅線) -->
+                        <g id="electrode-right">
+                            <rect x="260" y="170" width="12" height="22" rx="3" fill="#DC2626" />
+                            <rect x="262" y="192" width="8" height="128" rx="4" fill="#475569" stroke="#334155" stroke-width="1" />
+                        </g>
+                    </g>
+
+                    <!-- 溶液名稱標籤 (顯示於燒杯下方，對齊燒杯中心 x=230) -->
+                    <g transform="translate(230, 402)">
+                        <rect x="-56" y="-14" width="112" height="26" rx="13" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                        <text id="beaker-label" x="0" y="4" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">純水</text>
+                    </g>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 燒杯下方：電極升降控制按鈕 (通路/斷路測試) -->
+        <div class="flex justify-center pt-1 pb-1">
+            <button id="toggle-dip-btn" onclick="toggleDip()" 
+                    class="btn-press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-xs transition-all cursor-pointer">
+                <svg id="dip-icon" class="w-4 h-4 text-slate-600 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7" />
+                </svg>
+                <span id="toggle-dip-text">取出電極</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ==================== 右側操作面板 (約 35% 寬度)：待測溶液按鈕 & 實驗觀察結果資訊卡 ==================== -->
+    <aside class="w-full lg:w-[35%] bg-slate-100/85 border-t lg:border-t-0 lg:border-l border-slate-200 p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-4 lg:h-full">
+        
+        <!-- 上半部：待測溶液選擇面板 -->
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                    </svg>
+                    <span>待測溶液</span>
+                </h2>
+                <span class="text-xs text-slate-500 font-medium">點擊切換</span>
+            </div>
+
+            <!-- 5 種水溶液切換按鈕 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+                <button onclick="selectSolution('water')" id="btn-water"
+                        class="solution-btn btn-press flex items-center justify-between px-4 py-3 rounded-xl border-2 border-sky-500 bg-sky-50/90 text-sky-900 font-bold text-sm sm:text-base transition-all cursor-pointer text-left shadow-xs">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-sky-300 border border-sky-400 shrink-0"></span>
+                        <span>純水</span>
+                    </div>
+                    <span class="text-xs font-medium text-sky-600 hidden sm:inline">對照組</span>
+                </button>
+
+                <button onclick="selectSolution('salt')" id="btn-salt"
+                        class="solution-btn btn-press flex items-center justify-between px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base transition-all cursor-pointer text-left">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-cyan-300 border border-cyan-400 shrink-0"></span>
+                        <span>食鹽水</span>
+                    </div>
+                    <span class="text-xs font-medium text-slate-400 hidden sm:inline">中性</span>
+                </button>
+
+                <button onclick="selectSolution('sugar')" id="btn-sugar"
+                        class="solution-btn btn-press flex items-center justify-between px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base transition-all cursor-pointer text-left">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-amber-200 border border-amber-300 shrink-0"></span>
+                        <span>糖水</span>
+                    </div>
+                    <span class="text-xs font-medium text-slate-400 hidden sm:inline">中性</span>
+                </button>
+
+                <button onclick="selectSolution('vinegar')" id="btn-vinegar"
+                        class="solution-btn btn-press flex items-center justify-between px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base transition-all cursor-pointer text-left">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-yellow-300 border border-yellow-400 shrink-0"></span>
+                        <span>白醋</span>
+                    </div>
+                    <span class="text-xs font-medium text-slate-400 hidden sm:inline">酸性</span>
+                </button>
+
+                <button onclick="selectSolution('soda')" id="btn-soda"
+                        class="solution-btn btn-press col-span-2 sm:col-span-1 flex items-center justify-between px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base transition-all cursor-pointer text-left">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-teal-300 border border-teal-400 shrink-0"></span>
+                        <span>小蘇打水</span>
+                    </div>
+                    <span class="text-xs font-medium text-slate-400 hidden sm:inline">鹼性</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 下半部：高對比度「實驗觀察結果」資訊卡片 (純白底色 + border-2 明顯外框 + 左側色條 + 立體陰影) -->
+        <div id="observation-card" class="bg-white rounded-2xl border-2 border-l-8 border-slate-300 shadow-md p-4 sm:p-5 transition-all duration-300">
+            <!-- 卡片頂部標題列與動態狀態標籤徽章 -->
+            <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-500 tracking-wider">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>實驗觀察結果</span>
+                </div>
+                <!-- 動態狀態標籤徽章 -->
+                <span id="status-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700 border border-slate-300 transition-colors duration-300">
+                    不導電
+                </span>
+            </div>
+
+            <!-- 現象標題與科學原理解析 -->
+            <div class="flex items-start gap-3">
+                <div id="status-indicator" class="w-3.5 h-3.5 rounded-full bg-slate-400 mt-1 shrink-0 transition-all duration-300"></div>
+                <div>
+                    <div id="status-title" class="font-bold text-base sm:text-lg text-slate-800 leading-snug">
+                        LED 燈泡熄滅
+                    </div>
+                    <p id="status-desc" class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                        純水不含自由移動的離子，無法導電。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // 五種水溶液的科學參數與視覺設定
+        const SOLUTIONS = {
+            water: {
+                name: '純水',
+                conductivity: 'none', // 'none' | 'dim' | 'bright'
+                liquidColor: '#BAE6FD',
+                surfaceColor: '#7DD3FC',
+                liquidOpacity: 0.4,
+                bubbleCount: 0,
+                badgeText: '不導電',
+                statusTitle: 'LED 燈泡熄滅',
+                statusDesc: '純水不含自由移動的離子，無法導電。'
+            },
+            salt: {
+                name: '食鹽水',
+                conductivity: 'bright',
+                liquidColor: '#A5F3FC',
+                surfaceColor: '#67E8F9',
+                liquidOpacity: 0.48,
+                bubbleCount: 16,
+                badgeText: '導電性強',
+                statusTitle: 'LED 燈泡發光',
+                statusDesc: '食鹽（氯化鈉）溶於水會解離出大量自由移動的離子，可以導電，電極周圍產生明顯氣泡。'
+            },
+            sugar: {
+                name: '糖水',
+                conductivity: 'none',
+                liquidColor: '#FEF3C7',
+                surfaceColor: '#FDE68A',
+                liquidOpacity: 0.45,
+                bubbleCount: 0,
+                badgeText: '不導電',
+                statusTitle: 'LED 燈泡熄滅',
+                statusDesc: '蔗糖溶於水後不會解離出自由移動的離子，無法導電。'
+            },
+            vinegar: {
+                name: '白醋',
+                conductivity: 'dim',
+                liquidColor: '#FDE68A',
+                surfaceColor: '#FCD34D',
+                liquidOpacity: 0.42,
+                bubbleCount: 5,
+                badgeText: '導電性弱',
+                statusTitle: 'LED 燈泡發光',
+                statusDesc: '白醋中的「醋酸」在水中解離出少量自由移動的離子，可以導電，電極周圍有少量氣泡。'
+            },
+            soda: {
+                name: '小蘇打水',
+                conductivity: 'bright',
+                liquidColor: '#CCFBF1',
+                surfaceColor: '#99F6E4',
+                liquidOpacity: 0.48,
+                bubbleCount: 14,
+                badgeText: '導電性強',
+                statusTitle: 'LED 燈泡發光',
+                statusDesc: '小蘇打（碳酸氫鈉）溶於水會解離出大量自由移動的離子，可以導電，電極周圍產生明顯氣泡。'
+            }
+        };
+
+        // 當前實驗狀態
+        let currentKey = 'water';
+        let isDipped = true; // 預設電極已浸入燒杯溶液中
+
+        // DOM 元素參照
+        const circuitAssembly = document.getElementById('circuit-assembly');
+        const liquidPath = document.getElementById('solution-liquid');
+        const surfaceEllipse = document.getElementById('solution-surface');
+        const beakerLabel = document.getElementById('beaker-label');
+        const bubblesContainer = document.getElementById('bubbles-container');
+
+        const ledDome = document.getElementById('led-dome');
+        const glowBright = document.getElementById('glow-circle-bright');
+        const glowRays = document.getElementById('glow-rays');
+        const glowDim = document.getElementById('glow-circle-dim');
+
+        const observationCard = document.getElementById('observation-card');
+        const statusBadge = document.getElementById('status-badge');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusTitle = document.getElementById('status-title');
+        const statusDesc = document.getElementById('status-desc');
+        const toggleDipText = document.getElementById('toggle-dip-text');
+        const dipIcon = document.getElementById('dip-icon');
+
+        /**
+         * 選擇待測水溶液並自動將電極放入測試
+         * @param {string} key - 溶液鍵值
+         */
+        function selectSolution(key) {
+            currentKey = key;
+            
+            // 重設所有待測溶液按鈕樣式
+            document.querySelectorAll('.solution-btn').forEach(btn => {
+                const isSoda = btn.id === 'btn-soda';
+                btn.className = `solution-btn btn-press ${isSoda ? 'col-span-2 sm:col-span-1 ' : ''}flex items-center justify-between px-4 py-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm sm:text-base transition-all cursor-pointer text-left`;
+            });
+
+            // 套用選中按鈕高亮樣式
+            const activeBtn = document.getElementById(`btn-${key}`);
+            if (activeBtn) {
+                const isSoda = key === 'soda';
+                activeBtn.className = `solution-btn btn-press ${isSoda ? 'col-span-2 sm:col-span-1 ' : ''}flex items-center justify-between px-4 py-3 rounded-xl border-2 border-sky-500 bg-sky-50/90 text-sky-900 font-bold text-sm sm:text-base transition-all cursor-pointer text-left shadow-xs`;
+            }
+
+            // 切換溶液時若電極在上方，自動放下進行測試
+            if (!isDipped) {
+                isDipped = true;
+            }
+
+            updateExperimentState();
+        }
+
+        /**
+         * 切換電極放入或取出燒杯（觀察通路與斷路）
+         */
+        function toggleDip() {
+            isDipped = !isDipped;
+            updateExperimentState();
+        }
+
+        /**
+         * 產生電極尖端周圍的微小氣泡 SVG
+         * 嚴格限制氣泡生成在浸入液體的電極表面 (y=278..318)，並計算上升距離確保不超出液面 (y=272)
+         * @param {number} count - 氣泡數量
+         */
+        function renderBubbles(count) {
+            bubblesContainer.innerHTML = '';
+            if (!isDipped || count <= 0) return;
+
+            // 燒杯液面高度為 y = 272，石墨電極棒浸入範圍為 y = 272 ~ 320
+            // 左電極寬度 x = 190..198 (中心 194)，右電極寬度 x = 262..270 (中心 266)
+            const liquidSurfaceY = 274; // 留 2px 安全緩衝，確保氣泡在液面下就消失
+            const electrodeXs = [194, 266];
+
+            for (let i = 0; i < count; i++) {
+                const baseX = electrodeXs[i % 2];
+                // 氣泡緊貼電極棒左右兩側表面 (-5.5px ~ +5.5px)
+                const side = Math.random() < 0.5 ? -1 : 1;
+                const offsetX = side * (3.5 + Math.random() * 2.5);
+                
+                // 起始高度限制在液面下方的電極表面 (y = 284 ~ 318)
+                const startY = 284 + Math.random() * 34;
+                
+                // 計算最大可上升距離，確保氣泡最高只到達 liquidSurfaceY，絕不衝出液面
+                const maxRise = Math.max(8, startY - liquidSurfaceY);
+                const riseDist = -(Math.min(maxRise, 12 + Math.random() * 22)).toFixed(1) + 'px';
+
+                const radius = 1.2 + Math.random() * 1.4;
+                const duration = (1.1 + Math.random() * 1.0).toFixed(2) + 's';
+                const delay = (Math.random() * 1.5).toFixed(2) + 's';
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', (baseX + offsetX).toFixed(1));
+                circle.setAttribute('cy', startY.toFixed(1));
+                circle.setAttribute('r', radius.toFixed(1));
+                circle.setAttribute('fill', '#FFFFFF');
+                circle.setAttribute('fill-opacity', '0.92');
+                circle.classList.add('bubble');
+                circle.style.setProperty('--rise-dist', riseDist);
+                circle.style.setProperty('--duration', duration);
+                circle.style.setProperty('--delay', delay);
+
+                bubblesContainer.appendChild(circle);
+            }
+        }
+
+        /**
+         * 根據當前選取溶液與電極位置，同步更新 SVG 器材與「實驗觀察結果」卡片外框配色
+         */
+        function updateExperimentState() {
+            const data = SOLUTIONS[currentKey];
+
+            // 1. 更新燒杯液體外觀與下方標籤
+            liquidPath.setAttribute('fill', data.liquidColor);
+            liquidPath.setAttribute('fill-opacity', data.liquidOpacity);
+            surfaceEllipse.setAttribute('fill', data.surfaceColor);
+            beakerLabel.textContent = data.name;
+
+            // 2. 更新可動電路群組上下位置與按鈕圖示文字
+            if (isDipped) {
+                circuitAssembly.setAttribute('transform', 'translate(0, 0)');
+                toggleDipText.textContent = '取出電極';
+                dipIcon.style.transform = 'rotate(0deg)';
+            } else {
+                // 整組器材向上平移 -55px，剛好讓電極棒完全離開燒杯液面，且絕不重疊左上標題
+                circuitAssembly.setAttribute('transform', 'translate(0, -55)');
+                toggleDipText.textContent = '放入電極';
+                dipIcon.style.transform = 'rotate(180deg)';
+            }
+
+            // 3. 判斷實際導電發光狀態（必須電極浸入液體中才形成通路）
+            const activeConductivity = isDipped ? data.conductivity : 'none';
+
+            if (activeConductivity === 'bright') {
+                // LED 強光 + 強光芒射線
+                ledDome.setAttribute('fill', '#FEF08A');
+                ledDome.setAttribute('stroke', '#EAB308');
+                glowBright.setAttribute('opacity', '1');
+                glowRays.setAttribute('opacity', '0.95');
+                glowDim.setAttribute('opacity', '0');
+
+                // 觀察卡片：飽和的琥珀金外框 (border-amber-400) 與琥珀金標籤
+                observationCard.className = 'bg-white rounded-2xl border-2 border-l-8 border-amber-400 shadow-md p-4 sm:p-5 transition-all duration-300';
+                statusBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 transition-colors duration-300';
+                statusBadge.textContent = data.badgeText;
+                statusIndicator.className = 'w-3.5 h-3.5 rounded-full bg-amber-400 shadow-[0_0_12px_#FACC15] mt-1 shrink-0 transition-all duration-300';
+                statusTitle.textContent = data.statusTitle;
+                statusTitle.className = 'font-bold text-base sm:text-lg text-amber-800 leading-snug';
+                statusDesc.textContent = data.statusDesc;
+
+            } else if (activeConductivity === 'dim') {
+                // LED 微弱淡黃光
+                ledDome.setAttribute('fill', '#FEF9C3');
+                ledDome.setAttribute('stroke', '#CA8A04');
+                glowBright.setAttribute('opacity', '0');
+                glowRays.setAttribute('opacity', '0');
+                glowDim.setAttribute('opacity', '0.9');
+
+                // 觀察卡片：柔和的淺黃色外框 (border-yellow-300) 與淺黃標籤
+                observationCard.className = 'bg-white rounded-2xl border-2 border-l-8 border-yellow-300 shadow-md p-4 sm:p-5 transition-all duration-300';
+                statusBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800 border border-yellow-300 transition-colors duration-300';
+                statusBadge.textContent = data.badgeText;
+                statusIndicator.className = 'w-3.5 h-3.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#FDE047] mt-1 shrink-0 transition-all duration-300';
+                statusTitle.textContent = data.statusTitle;
+                statusTitle.className = 'font-bold text-base sm:text-lg text-yellow-800 leading-snug';
+                statusDesc.textContent = data.statusDesc;
+
+            } else {
+                // LED 熄滅
+                ledDome.setAttribute('fill', '#E2E8F0');
+                ledDome.setAttribute('stroke', '#94A3B8');
+                glowBright.setAttribute('opacity', '0');
+                glowRays.setAttribute('opacity', '0');
+                glowDim.setAttribute('opacity', '0');
+
+                // 觀察卡片：沉穩的冷灰色外框 (border-slate-300) 與冷灰標籤
+                observationCard.className = 'bg-white rounded-2xl border-2 border-l-8 border-slate-300 shadow-md p-4 sm:p-5 transition-all duration-300';
+                statusBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700 border border-slate-300 transition-colors duration-300';
+                statusIndicator.className = 'w-3.5 h-3.5 rounded-full bg-slate-400 mt-1 shrink-0 transition-all duration-300';
+                statusTitle.textContent = data.statusTitle;
+                statusTitle.className = 'font-bold text-base sm:text-lg text-slate-800 leading-snug';
+
+                if (!isDipped) {
+                    statusBadge.textContent = '電路斷開';
+                    statusTitle.textContent = 'LED 燈泡熄滅（斷路）';
+                    statusDesc.textContent = '電極已離開液面，沒有電流通過。';
+                } else {
+                    statusBadge.textContent = data.badgeText;
+                    statusTitle.textContent = data.statusTitle;
+                    statusDesc.textContent = data.statusDesc;
+                }
+            }
+
+            // 4. 更新電極周圍氣泡動畫
+            renderBubbles(data.bubbleCount);
+        }
+
+        // 初始化頁面狀態
+        window.addEventListener('DOMContentLoaded', () => {
+            updateExperimentState();
+        });
+    </script>
+</body>
+</html>
